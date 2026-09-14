@@ -41,8 +41,12 @@ Write a short ordered list of what happens. Then write **one** scene. Two model 
 
 ## What this repo is
 
-A public method note. MIT license. No campaign, no saves, no model files.
+This is not a game you launch. It is how to *host* a local model as the speaker of a text RPG. There is no official backend. Bring Kobold, llama.cpp, Ollama, whatever speaks HTTP. Campaign files stay on your machine.
 
-We will add small, generic checkers and tests here when they are stripped of any private game. Until then, the useful part is this page.
+A public method note, plus a few checkers in `src/stage.py` (echo, loops, HUD strip, birth vs child-sex, “mountain” is not a room). Tests use a clerk and a door. MIT license. No saves, no model files, no private campaign.
+
+```
+python3 tests/test_stage.py
+```
 
 If you want to follow along: watch commits. We update when a lesson sticks, not after every session.
