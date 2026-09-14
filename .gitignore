@@ -1,0 +1,25 @@
+# Never the play
+saves/
+play/
+*.gguf
+*.gguf.*
+Story/
+08-inbox/
+08-outbox/
+hour.md
+last-beat.md
+hour-turns.txt
+standing.md
+rooms.md
+clocks.md
+
+# Secrets and machine
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
+.venv/
+venv/
+*.pyc
+.DS_Store
