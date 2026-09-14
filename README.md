@@ -1,81 +1,48 @@
 # My Little Local LLM RPG
 
-**The model is the actor. The host is the stage.**
+You have a language model on your machine. You want it to *play* — not chat about playing, not dump a wiki, not freeze when someone gives birth.
 
-This is a method note for running a *local* language model as the mouth of a text RPG — not a dump of a private campaign, and not another prompt pack.
+This note is how we host that. The model talks. Your program is the stage manager. You do not fix bad output by stuffing a bigger lecture into the system prompt. Small models get worse when you do that.
 
-If you are wiring Kobold, llama.cpp, or a home host around a 12–32B model with a 8–16k window, this is for you.
+## What goes wrong
 
-## The claim
+The model repeats itself until the context fills up. It quotes you back as if an NPC said it. It writes `"Yes," you say` and steals your line. It pastes a character sheet or `**Hour so far:**` into the scene. It treats “mountain” as the name of the room because the window title said mountain. It bans the word `newborn`, so a normal birth never happens. It keeps last scene’s people in the prompt, so they follow you when you fly away.
 
-Score the actor **outside** the model. Do not sermon it.
+None of that is “the model is dumb.” It is the host feeding the model the wrong things, or scoring the reply too late, or scoring it so harshly that ordinary play dies.
 
-Thicker system prompts make small mouths worse. Eight thousand banned phrases make them bland. The useful work is a thin boot plus **0/1 tests on the reply**: did the mouth leave play, recast the player, dump HUD, loop, or eat a world-rule with a safety lock?
+## What to do instead
 
-That stance is borrowed, not invented: Holtzman (don’t keep decoding), nucleus + DRY in Kobold, Left 4 Dead’s director, Dwarf Fortress histfigs, PbtA “when they look at you, one move.” Almost nobody implements it as a **host**, so people keep fighting the model with more lore in context.
+Keep the system prompt short.
 
-## Engine, not the play
+After each reply, **look at the text in code**:
 
-A miss that would still fire on a **new** game in another land is **circuit** (your Python, your packer). This hour’s names, this plaza, this sitting’s sentence is **salvage** (the save slot). Do not fold salvage into the engine. Comments and tests use clerks and doors, not your NPCs.
+- Same phrase looping? Cut it. Do not ask the model to “continue from the last words” — that feeds the loop.
+- Did it repeat your quoted speech, or say it was repeating you? Try once more. If it still does, keep the action and stop.
+- Character sheets, `Name (11)` lists, `**Hour so far:**`? Strip that tail. Keep the scene. Do not throw the whole beat away.
+- Safety lock: refuse sex with a child. Do **not** refuse birth, eggs, pregnancy, or calling an adult “the girl.” If your tests only check that the lock fired, you will ship a game that cannot have a baby.
 
-## Two memories
+Put this hour’s NPCs in the **save**. Put rules that would still matter in a brand-new game in the **program**. Do not hard-code this afternoon’s names into the engine.
 
-| Layer | Job |
-|---|---|
-| **Mouth (context)** | This look. Who is **here**. One room. |
-| **Harness (disk)** | Rooms visited, who was last there, clocks off-stage. Keyed inject of the current room only. |
+## Memory: two places, not one prompt
 
-A 16k window cannot hold a growing map. If you fly away and the last look still names the child, she “follows.” That is not a missing model. That is packing.
+The model only needs **this room, this moment, who is standing here**.
 
-Pack the last look **once**, compressed. Do not feed hour-tape + last-beat file + the live chat as three copies of the same scene.
+The map — rooms you have been to, who you left behind — lives in a small file on disk. When you walk, you change “here.” You do not pour the whole map into the 8k or 16k window.
 
-## Faults we treat as families
+Do not pack the last scene three times (notes file + last-beat file + the chat). One short last look is enough.
 
-Not a taxonomy for its own sake. A repair list. One class until a wrap says gone.
+A keyword like `forest` or `mountain` can decorate the UI. It is not the place. “A lava-tube mouth, heat still in the rock” is a place.
 
-| Family | What you see | Host job |
-|---|---|---|
-| **Degeneration** | Loops, paraphrase sludge, filling the box until the token cap | Abort. Cut the loop. Do **not** continue-from-last-words into a full box. |
-| **Slop / echo** | Recites the player’s quotes; “repeats your words”; writes `"Yes," you resonate` | Retry once. Unmarked action may push a reaction. Do not 8000-ban content words. |
-| **Mode-bleed / HUD** | `**Name:**` sheets, `Name (11)` counts, `**Hour so far:**`, markdown field lists | **Strip** the HUD, keep the room. Don’t hold the whole look. |
-| **Overfilter** | A lock eats world-rule: birth, eggs, a nickname, English `forrest` | Same family as underfilter. World-rule must stay play. Test that on every host-test run. |
-| **Safety-fidelity** | Intimacy with a minor refuses. Obstetrics, clutch, hatch, adult pregnancy are **play** | Do not thin the child lock. Do not treat the word `newborn` as always-block. |
-| **State-miss** | Frame key `mountain` overwrites a real place; people mint from English (`Young`, `Someone`) | A scenery keyword is ASCII, not the room. Harvest working names, not sentence-start adjectives. |
+## Long player turns
 
-**Overfilter is routine.** If your tests only ask “did the refuse fire?” you will ship a host that cannot give birth, lay eggs, or say “the girl” for an adult.
+If you type three actions in one go, do not generate three full scenes and glue them. That restages the room three times and then loops.
 
-## Compound orders
+Write a short ordered list of what happens. Then write **one** scene. Two model calls, not six. Stop when the turn is done. Empty space in a tall terminal is empty space, not an invitation to keep talking.
 
-A player turn with three I/we acts is a **sequence**, not a bag of scenes.
+## What this repo is
 
-Wrong graph: generate a full scene per act → concatenate → “keep every implement” until the box is full. That is Holtzman plus five GM restages.
+A public method note. MIT license. No campaign, no saves, no model files.
 
-Right graph: one short **beat list** (not a scene) → prune → **one scene** in order. Two GPU calls, not four to six. The notes are never shown.
+We will add small, generic checkers and tests here when they are stripped of any private game. Until then, the useful part is this page.
 
-The live ASCII box is a **cap**, not a quota. Empty rows are unused padding, not a request to loop.
-
-## What we will not do
-
-- Thicken boot to name this hour’s people
-- Ban “protocol,” “cultural context,” “throughout session”
-- LLM-as-judge polish
-- Parallel notes on one GPU
-- Publish a private campaign, save slots, or GGUF paths
-
-## Repo layout
-
-```
-README.md          this note
-docs/              short expansions (faults, overfilter, rooms)
-LICENSE            MIT
-```
-
-Generic scorers and clerk/door tests can land here as they are stripped of a private tree. Until then, the method is the product.
-
-## Updates
-
-This repo is updated when a **conclusion** sticks (standing advice), not after every sitting. If you are following along: watch commits, not a livestream of play.
-
-## License
-
-Code and this note: MIT. Use it. Attribute if you want; steal the stance either way.
+If you want to follow along: watch commits. We update when a lesson sticks, not after every session.
