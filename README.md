@@ -50,3 +50,5 @@ python3 tests/test_stage.py
 ```
 
 If you want to follow along: watch commits. We update when a lesson sticks, not after every session.
+
+A short list of how other public “LLM RPG” repos actually work (and what not to clone) is in [docs/other-hosts.md](docs/other-hosts.md).
