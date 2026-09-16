@@ -10,16 +10,14 @@ Pass --http URL only if you already have an OpenAI-compat runner.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from rooms import Rooms
+from speak import http_reply
 from turn import apply, window
 
 COUNTING = "a counting-house. A clerk at a desk."
@@ -28,36 +26,6 @@ MOCK_REPLY = (
     "The cellar is cool. Water ticks on stone. "
     "The clerk is not here. A ledger step ends at the dark."
 )
-
-
-def call_http(base: str, prompt: str, timeout: float = 60.0) -> str:
-    """One chat-completions POST. Stdlib only. You bring the runner."""
-    url = base.rstrip("/") + "/chat/completions"
-    body = json.dumps(
-        {
-            "model": "local",
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.8,
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=body,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.URLError as e:
-        raise SystemExit(
-            f"No runner at {url} ({e}). Start your own (Kobold, llama.cpp, "
-            "Ollama) and pass --http, or omit --http to use the canned reply."
-        ) from e
-    try:
-        return str(data["choices"][0]["message"]["content"])
-    except (KeyError, IndexError, TypeError) as e:
-        raise SystemExit(f"Unexpected reply from {url}: {data!r}") from e
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -82,7 +50,13 @@ def main(argv: list[str] | None = None) -> int:
         "The east door is still unbarred."
     )
     prompt = window(rooms.here, rooms.seen_here(), look, args.player)
-    reply = call_http(args.http, prompt) if args.http else MOCK_REPLY
+    if args.http:
+        try:
+            reply = http_reply(args.http, prompt)
+        except RuntimeError as e:
+            raise SystemExit(str(e)) from e
+    else:
+        reply = MOCK_REPLY
     result = apply(rooms, args.player, reply, look=look)
 
     print("--- window (this room only) ---")

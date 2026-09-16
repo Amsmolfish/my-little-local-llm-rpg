@@ -7,9 +7,10 @@ This is not a game you launch. There is no official backend. You bring Kobold, l
 ```bash
 python3 -m unittest discover -s tests
 python3 examples/one_turn.py
+python3 examples/host.py
 ```
 
-The example is one canned turn: pack this room, score a mock reply, commit the walk, print the map. No save files. Pass `--http http://127.0.0.1:8080/v1` only if you already have a runner. This repo still does not launch a game.
+`one_turn.py` is one canned turn. `host.py` is a few turns at a counting-house: type what you do, `/help`, `/quit`. Mock speaker, no save files. Pass `--http http://127.0.0.1:8080/v1` only if you already have a runner. This repo still does not launch a game.
 
 If you want to follow along: watch commits. We update when a lesson sticks, not after every session. Tests also run on push (GitHub Actions).
 
@@ -39,7 +40,7 @@ The split of labour is the whole method:
 
 **When.** Before the call (what goes in the window) and after the call (what survives into the save and onto the screen).
 
-**Where.** In the host process. Reply checkers live in `src/stage.py`. The map lives in `src/rooms.py`. Off-stage clocks live in `src/tick.py`. Tests use a clerk and a door as fixtures — not your characters.
+**Where.** In the host process. Reply checkers live in `src/stage.py`. The map lives in `src/rooms.py`. Off-stage clocks live in `src/tick.py`. The session lives in `src/host.py`. Tests use a clerk and a door as fixtures — not your characters.
 
 **Why.** A language model cannot reliably referee its own loops, echoes, HUD dumps, or safety edges. If those jobs stay in the prompt, a small model will either ignore them or obey them so hard that play dies.
 
@@ -326,7 +327,7 @@ visited:
 
 **Who.** Anyone hosting a local model as a text-RPG speaker.
 
-**What.** A public method note, plus checkers: echo, loops, HUD strip, quiz closer, restage, wrong body, compound split, birth versus child-sex, “mountain is not a room,” a leave/here map, and off-stage integer clocks. `src/turn.py` is one turn of that loop. `examples/one_turn.py` drives it with a clerk and a door.
+**What.** A public method note, plus checkers: echo, loops, HUD strip, quiz closer, restage, wrong body, compound split, birth versus child-sex, “mountain is not a room,” a leave/here map, off-stage integer clocks, and a host-owned 2d6 fortune. `src/host.py` is a few turns of that loop. `examples/host.py` drives it with a clerk and a door.
 
 **When.** You read this before you build a host, and you run the tests when you change the host.
 

@@ -5,11 +5,36 @@ No GPU. No campaign. The ledger believes the player, not the mouth.
 """
 from __future__ import annotations
 
-from rooms import Rooms
-from stage import echo, host_voice, looping, polish, restage, wrong_body
+import re
+
+from rooms import Rooms, is_leave
+from stage import (
+    echo,
+    host_voice,
+    looping,
+    polish,
+    restage,
+    split_implements,
+    wrong_body,
+)
 from tick import tick
 
 RETRY = ("loop", "echo", "restage", "wrong-body", "host-voice")
+
+_WAIT = re.compile(
+    r"\b(?:i|we)\b.{0,48}\b(?:wait|stay here|remain here|"
+    r"watch the (?:world|sky|hour))\b",
+    re.I,
+)
+
+
+def waits_for_world(player: str) -> bool:
+    """Unmarked wait. Quoted speech is not a wait. A walk is not a wait."""
+    t = re.sub(r'"[^"]*"', " ", player or "")
+    t = re.sub(r"\s+", " ", t).strip()
+    if not t or is_leave(t):
+        return False
+    return bool(_WAIT.search(t))
 
 
 def window(here: str, who: list[str], look: str, player: str) -> str:
@@ -24,7 +49,13 @@ def window(here: str, who: list[str], look: str, player: str) -> str:
     look = (look or "").strip()
     if look:
         lines.append("Last look: " + look)
-    lines.append("Player: " + (player or "").strip())
+    line = (player or "").strip()
+    lines.append("Player: " + line)
+    parts = split_implements(line)
+    if len(parts) > 1:
+        lines.append("One scene, in order:")
+        for i, part in enumerate(parts, 1):
+            lines.append(f"  {i}. {part}")
     return "\n".join(lines)
 
 
