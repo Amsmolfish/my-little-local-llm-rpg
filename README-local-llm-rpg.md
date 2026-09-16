@@ -6,9 +6,12 @@ This is not a game you launch. There is no official backend. You bring Kobold, l
 
 ```bash
 python3 -m unittest discover -s tests
+python3 examples/one_turn.py
 ```
 
-If you want to follow along: watch commits. We update when a lesson sticks, not after every session.
+The example is one canned turn: pack this room, score a mock reply, commit the walk, print the map. No save files. Pass `--http http://127.0.0.1:8080/v1` only if you already have a runner. This repo still does not launch a game.
+
+If you want to follow along: watch commits. We update when a lesson sticks, not after every session. Tests also run on push (GitHub Actions).
 
 ## What this is
 
@@ -323,7 +326,7 @@ visited:
 
 **Who.** Anyone hosting a local model as a text-RPG speaker.
 
-**What.** A public method note, plus checkers: echo, loops, HUD strip, quiz closer, restage, wrong body, compound split, birth versus child-sex, “mountain is not a room,” a leave/here map, and off-stage integer clocks.
+**What.** A public method note, plus checkers: echo, loops, HUD strip, quiz closer, restage, wrong body, compound split, birth versus child-sex, “mountain is not a room,” a leave/here map, and off-stage integer clocks. `src/turn.py` is one turn of that loop. `examples/one_turn.py` drives it with a clerk and a door.
 
 **When.** You read this before you build a host, and you run the tests when you change the host.
 
@@ -331,6 +334,6 @@ visited:
 
 **Why.** There is no official backend on purpose. The point is the split: model speaks, program stages, disk remembers the map, prompt stays small. A published campaign would hide that split inside one person’s afternoon.
 
-**What is not in the repo.** Saves. Model files. A private campaign. An official server.
+**What is not in the repo.** Saves. Model files. A private campaign. An official server. A demo campaign would hide the split inside one afternoon, so there isn’t one.
 
 **License.** MIT.
