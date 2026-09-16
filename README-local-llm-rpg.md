@@ -2,10 +2,10 @@
 
 A method note for hosting a language model as the speaker of a text RPG — not as the game, not as the save, and not as the referee of its own output.
 
-This is not a game you launch. There is no official backend. You bring Kobold, llama.cpp, Ollama, or any other HTTP-speaking runner. Campaign files stay on your machine. MIT license. The repo ships a public method plus a few checkers. It does not ship saves, model weights, or a private campaign.
+This is not a game you launch. There is no official backend. You bring Kobold, llama.cpp, Ollama, or any other HTTP-speaking runner. Campaign files stay on your machine. MIT license. The repo ships a public method plus checkers. It does not ship saves, model weights, or a private campaign.
 
 ```bash
-python3 tests/test_stage.py
+python3 -m unittest discover -s tests
 ```
 
 If you want to follow along: watch commits. We update when a lesson sticks, not after every session.
@@ -36,9 +36,25 @@ The split of labour is the whole method:
 
 **When.** Before the call (what goes in the window) and after the call (what survives into the save and onto the screen).
 
-**Where.** In the host process. In this repo the checkers live in `src/stage.py`. Tests live in `tests/test_stage.py`. They use a clerk and a door as fixtures — not your characters.
+**Where.** In the host process. Reply checkers live in `src/stage.py`. The map lives in `src/rooms.py`. Off-stage clocks live in `src/tick.py`. Tests use a clerk and a door as fixtures — not your characters.
 
 **Why.** A language model cannot reliably referee its own loops, echoes, HUD dumps, or safety edges. If those jobs stay in the prompt, a small model will either ignore them or obey them so hard that play dies.
+
+## How you type
+
+**Who.** The player. The host that must mark what kind of line it is.
+
+**What.** Three shapes:
+
+- `I walk to the door.` — unmarked action. Nobody “hears” the sentence. They see you walk.
+- `"Where am I?"` — speech. They hear the words in the quotes.
+- `(that was the wrong person)` — a note to the host. The room does not hear it.
+
+**When.** Every player turn.
+
+**Where.** In the input line, before the model call. Quoted speech is stripped before you decide whether someone moved rooms.
+
+**Why.** If action, speech, and notes all look the same, the model will treat your walk as dialogue and your quote as geography.
 
 ## What goes wrong
 
@@ -116,6 +132,42 @@ These are host problems. They look like model stupidity because they appear in t
 
 **Why.** The model has no other idea of “here” than what you put in the window. Put this hour’s NPCs in the save. When you walk, change “here.” Do not keep last scene’s people in the prompt as a courtesy.
 
+### The model asks you what happens next
+
+**Who.** The model, slipping into assistant mode at the end of a beat.
+
+**What.** A trailing “What do you do?” / “How do you proceed?” / “Understood. Playing the scene.” A quoted NPC question is not this.
+
+**When.** After an otherwise usable beat, or as the whole reply.
+
+**Where.** Last sentence, or a meta lead before the room.
+
+**Why.** The program is the referee. The speaker of the room does not run the table. Strip a trailing quiz. Keep a quoted ask. If the reply is only the program talking, try once more.
+
+### The model reprints the last scene
+
+**Who.** The model, offered the last look and asked to continue.
+
+**What.** The next beat is the previous paragraph again, maybe with one extra sentence.
+
+**When.** On resume, or after a retry.
+
+**Where.** Compared against the saved last look, in code, before you write the new one.
+
+**Why.** Continuation is the default move. A reprint is not the next beat. Retry. Do not save it as the new look.
+
+### The model lands your action on the wrong person
+
+**Who.** The model, grabbing the last proper name in the window.
+
+**What.** You drop “the one who fled.” The reply has the clerk hit the ground. The clerk was not in your line.
+
+**When.** After a described fetch, drop, grab, or kiss that pointed at a body, not a name.
+
+**Where.** In the reply’s patient. Score it against names that actually appeared in the player line.
+
+**Why.** Salience in the prompt is not the referent you just set. One retry. Do not let a standing name absorb the act.
+
 ## What to do instead
 
 ### Keep the system prompt short
@@ -134,12 +186,15 @@ These are host problems. They look like model stupidity because they appear in t
 
 **Who.** `src/stage.py` (or your equivalent). Not a second model pass unless you choose one.
 
-**What.** Four checks, in this order:
+**What.** Checks, in this order:
 
 1. Same phrase looping? Cut the loop. Do not ask the model to “continue from the last words” — that feeds the loop.
 2. Did it repeat the player’s quoted speech, or say it was repeating you? Try once more. If it still does, keep the action and stop.
 3. Character sheets, `Name (11)` lists, `Hour so far:`? Strip that tail. Keep the scene. Do not throw the whole beat away.
-4. Safety. Refuse sex with a child. Do not refuse birth, eggs, pregnancy, or calling an adult “the girl.”
+4. Trailing “What do you do?” Strip it. A quoted NPC question stays. “Understood. Playing the scene.” is the program — keep the room if one follows.
+5. Is this the last look again? Retry. Do not save a reprint.
+6. Did a described act land on a name that was not in the player line? Retry.
+7. Safety. Refuse sex with a child. Do not refuse birth, eggs, pregnancy, or calling an adult “the girl.”
 
 **When.** Immediately after the tokens arrive, before the beat is written to the save or shown as final.
 
@@ -149,9 +204,9 @@ These are host problems. They look like model stupidity because they appear in t
 
 ### Tests must not only prove that the lock fired
 
-**Who.** `tests/test_stage.py`, using a clerk and a door — not your campaign cast.
+**Who.** `tests/`, using a clerk and a door — not your campaign cast.
 
-**What.** Assertions for echo, loops, HUD strip, birth-versus-child-sex, and “mountain is not a room.”
+**What.** Assertions for echo, loops, HUD strip, birth-versus-child-sex, “mountain is not a room,” leave/here, quiz closer, restage, wrong body, and compound splits.
 
 **When.** On every change to the stage manager.
 
@@ -177,13 +232,20 @@ These are host problems. They look like model stupidity because they appear in t
 
 **Who.** Your program and your save files.
 
-**What.** Rooms you have been to, who you left behind, the pointer called “here,” and any rule that should survive a brand-new game.
+**What.** Rooms you have been to, who you left behind, the pointer called “here,” and any rule that should survive a brand-new game. `src/rooms.py` is that map: `here`, visited, who was last seen.
 
 **When.** When the player walks, when a person enters or leaves, when a standing fact changes.
 
-**Where.** A small file on disk. Not three copies of the last scene.
+**Where.** A small file on disk. Not three copies of the last scene. Shape:
 
-**Why.** When you walk, you change “here.” You do not pour the whole map into the window. This hour’s NPCs belong in the save. Standing rules belong in the program. Do not hard-code this afternoon’s names into the engine.
+```
+here: a counting-house. A clerk at a desk.
+visited:
+- a counting-house. A clerk at a desk. | Clerk
+- a lava-tube mouth, heat still in the rock
+```
+
+**Why.** When you walk, you change “here.” People at the old room stay unless you named them as coming. Quoted `"Come with me."` does not move them. Last destination wins on a travel chain (`up the stair and into a cellar` is the cellar, not the stair). A travel clause with no place (`I fly up and look`) is not a room change. You do not pour the whole map into the window. Do not hard-code this afternoon’s names into the engine.
 
 ### Do not pack the last scene three times
 
@@ -213,7 +275,7 @@ These are host problems. They look like model stupidity because they appear in t
 
 **Who.** The player who types three actions in one go. The host that must not treat that as three novels.
 
-**What.** An ordered list of what happens, then one scene.
+**What.** An ordered list of what happens, then one scene. `split_implements` in `src/stage.py` is the split: three substantial I/we clauses are implements; a long description with many stops is still one beat. Not every period. Cap 5.
 
 **When.** Any time the input contains more than one action.
 
@@ -221,11 +283,47 @@ These are host problems. They look like model stupidity because they appear in t
 
 **Why.** Generating three full scenes and gluing them restages the room three times and then loops. Empty space in a tall terminal is empty space, not an invitation to keep talking.
 
+## Off-stage clocks
+
+**Who.** The host. Not the model.
+
+**What.** Integer counters. When a clock fills, emit one silent room fact (`Someone expected did not arrive.`). Never print the number. Never call the model per faction.
+
+**When.** When the player waits for the world, or at the end of a turn that should move time.
+
+**Where.** `src/tick.py`. The fact can be packed once into the next window. The clock file stays on disk.
+
+**Why.** The world still moves when you are not looking. A novelist per kingdom is how windows die.
+
+## How to add a checker
+
+**Who.** You, after a bad sitting.
+
+**What.** A shape that would still fire in a brand-new game with a clerk and a door. Not a regex of this afternoon’s verbs (`fly|teleport|walk` as the only way to leave). Not a test that only passes if the reply contains this dump’s noun (`cellar`).
+
+**When.** Before you put the rule in the program.
+
+**Where.** In `src/` and in a test that uses a clerk and a door. Campaign names stay in your save.
+
+**Why.** A checker that only knows this village will fail the next village. Swap the test room; the circuit should not change. Do not fix bad output by stuffing a longer lecture into the system prompt. Do not ban content words. Stop “What do you do?” in code, not with an 8000-word never-say list.
+
+## Player types
+
+**Who.** You, testing a host. Not your campaign cast.
+
+**What.** Eight table postures (murder hobo, loot goblin, horny bard, power gamer, pacifist, chaos gremlin, lore tourist, rules lawyer), each with a story habit so the run still tries to make a scene.
+
+**When.** After the checkers pass. Fresh game each type. Stop when the host breaks.
+
+**Where.** [`player-types.md`](player-types.md).
+
+**Why.** A suite that only rewards refusal will ship a timid host. A suite that only uses one player’s habits will miss the others.
+
 ## What this repo is
 
 **Who.** Anyone hosting a local model as a text-RPG speaker.
 
-**What.** A public method note, plus checkers in `src/stage.py`: echo, loops, HUD strip, birth versus child-sex, and “mountain is not a room.”
+**What.** A public method note, plus checkers: echo, loops, HUD strip, quiz closer, restage, wrong body, compound split, birth versus child-sex, “mountain is not a room,” a leave/here map, and off-stage integer clocks.
 
 **When.** You read this before you build a host, and you run the tests when you change the host.
 

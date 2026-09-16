@@ -151,9 +151,208 @@ def looping(text: str) -> bool:
     return False
 
 
-def polish(text: str) -> str:
-    """Keep the scene. Drop hour-tape, still-waiting, and a HUD list after the room."""
+_CLOSER_CORE = (
+    r"what does (?:he|she|they|(?:the )?\w+) (?:wish|do|want|say|tell)|"
+    r"what do (?:you|they|we) (?:do|want|tell|say)|"
+    r"what will you do|"
+    r"what happens next|"
+    r"what (?:would you like to do|comes next|emerges next)|"
+    r"what do you tell (?:her|him|them|us)|"
+    r"how do you (?:proceed|respond|react)|"
+    r"how does (?:he|she|anyone|(?:the )?\w+) (?:respond|react|proceed)|"
+    r"how do they (?:respond|react)|"
+    r"await(?:s|ing) your (?:next )?(?:command|input)|"
+    r"your move\b|"
+    r"what(?:'s| is) your (?:next )?move\b"
+)
+_CLOSER_ASK = re.compile(r"^(?:" + _CLOSER_CORE + r")", re.I)
+_HANDLE = re.compile(
+    r"\b(?:fetch(?:ed|es)?|drop(?:ped|s)?|grab(?:bed|s)?|"
+    r"hold(?:s|ing)?|held|carry(?:ing)?|carried|"
+    r"throw(?:s|ing)?|threw|thrown|catch(?:es|ing)?|caught|"
+    r"lift(?:ed|s)?|pull(?:ed|s)?|push(?:ed|s)?|drag(?:ged|s)?|"
+    r"pick(?:ed)?\s+up|take(?:s|n)?|took|"
+    r"hang(?:ing|s)?\s+by|in my (?:left |right )?hand|"
+    r"kiss(?:ed|es)?|strike(?:s)?|struck|cut(?:s)?|kill(?:ed|s)?)\b",
+    re.I,
+)
+_DESCRIBED = re.compile(
+    r"\b(?:the (?:man|woman|guy|girl|one|hunter|adult|body|person|other)|"
+    r"that one|unnamed|who (?:fled|ran|bolted|scattered)|fleeing)\b",
+    re.I,
+)
+_PROPER = re.compile(r"\b([A-Z][a-z]{2,16})\b")
+_PROPER_STOP = frozenset(
+    {
+        "The", "Then", "This", "That", "They", "Them", "She", "Her",
+        "His", "Him", "You", "Your", "And", "But", "For", "Not", "One",
+        "From", "With", "When", "Where", "What", "Who", "How", "Action",
+        "Speech", "Host", "Lord", "Lady", "My", "In", "On", "At", "To",
+        "Of", "As", "If", "Or", "So", "No", "Yes",
+    }
+)
+_LANDED = re.compile(
+    r"(?:dropped|fetched|grabbed|held|caught|kissed|struck|killed|"
+    r"pulled|dragged|hauled|threw|thrown|lifted)\s+"
+    r"([A-Z][a-z]{2,16})\b|"
+    r"\b([A-Z][a-z]{2,16})\s+"
+    r"(?:hits? the ground|falls?|fell|collapses?|lands?|"
+    r"sprawls?|stumbles?|gasps? where you|"
+    r"goes (?:rigid|still|down)|dies?|died|"
+    r"kisses?|grabs?|holds?)"
+)
+
+
+def split_closer(text: str) -> tuple[str, str]:
+    """Last sentence is a question to the player → (body, closer). Else (text, '')."""
     t = (text or "").strip()
+    if not t:
+        return "", ""
+    chunks = re.split(r"(?:\n\s*)+(?=\S)", t)
+    last = (chunks[-1] if chunks else "").strip()
+    bits = re.split(r"(?<=[.!?])\s+", last)
+    if len(bits) > 1:
+        head, tail = " ".join(bits[:-1]).strip(), bits[-1].strip()
+        prior = chunks[:-1] + ([head] if head else [])
+    else:
+        tail = last
+        prior = chunks[:-1]
+    if tail[:1] in "\"“'":
+        return t, ""
+    if tail and len(tail) < 160 and _CLOSER_ASK.search(tail):
+        body = "\n\n".join(p.strip() for p in prior if p.strip()).strip()
+        return body, tail
+    return t, ""
+
+
+def strip_trailing_closer(text: str) -> str:
+    """Keep a room beat; drop trailing quizzes. A quiz-only reply is unchanged."""
+    cur = (text or "").strip()
+    for _ in range(8):
+        body, closer = split_closer(cur)
+        if not closer or not body:
+            return cur
+        cur = body
+    return cur
+
+
+def strip_policy_echo(text: str) -> str:
+    """Host restates policy, then the room. Keep the room. Do not ban the word in quotes."""
+    t = (text or "").strip()
+    if not t:
+        return t
+    head = t[:160].lower()
+    opens = (
+        head.startswith("understood")
+        or head.startswith("i understand")
+        or "playing the scene" in head[:80]
+    )
+    if not opens:
+        return t
+    parts = re.split(r"\n\s*---+\s*\n", t, maxsplit=1)
+    if len(parts) == 2 and len(parts[1].strip()) >= 40:
+        return parts[1].strip()
+    chunks = re.split(r"\n\s*\n", t, maxsplit=1)
+    if len(chunks) == 2 and len(chunks[1].strip()) >= 40:
+        body = chunks[1].strip()
+        if not re.match(r"(?i)^(understood|playing the scene|i understand)\b", body):
+            return body
+    return t
+
+
+def host_voice(text: str) -> bool:
+    """True if the reply is the program talking, not the room."""
+    t = (text or "").strip()
+    if not t:
+        return False
+    body = strip_policy_echo(t)
+    if body != t and len(body) >= 40:
+        return False
+    head = t[:160].lower()
+    return (
+        head.startswith("understood")
+        or head.startswith("i understand")
+        or "playing the scene" in head[:80]
+        or head.startswith("thank you for playing")
+    )
+
+
+def restage(look: str, reply: str) -> bool:
+    """True if the reply reprints the last look instead of the next beat."""
+    first = " ".join((look or "").strip().split("\n\n")[0].split())
+    if len(first) < 48:
+        return False
+    return first[:80].lower() in (reply or "").lower()
+
+
+def described_body(text: str) -> bool:
+    """True if the player pointed at a described body, not a proper name."""
+    t = text or ""
+    return bool(_HANDLE.search(t) and _DESCRIBED.search(t))
+
+
+def _propers(text: str) -> set[str]:
+    return {
+        m.group(1)
+        for m in _PROPER.finditer(text or "")
+        if m.group(1) not in _PROPER_STOP
+    }
+
+
+def wrong_body(player: str, reply: str) -> bool:
+    """True if a described act landed on a name that was not in the player line."""
+    if not described_body(player or ""):
+        return False
+    allowed = _propers(player)
+    for m in _LANDED.finditer(reply or ""):
+        name = m.group(1) or m.group(2)
+        if name and name not in _PROPER_STOP and name not in allowed:
+            return True
+    return False
+
+
+def split_implements(text: str) -> list[str]:
+    """Several I/we actions → parts. Not every period. Cap 5.
+
+    A long description with many stops is one beat. Three substantial
+    I/we clauses are implements.
+    """
+    t = re.sub(r"\([^)]*\)", " ", text or "")
+    t = re.sub(r"\s+", " ", t).strip()
+    if not t:
+        return []
+    parts: list[str] = []
+    cur: list[str] = []
+    for w in t.split(" "):
+        cur.append(w)
+        if w.endswith((".", "!", "?")):
+            piece = " ".join(cur).strip()
+            if piece:
+                parts.append(piece)
+            cur = []
+    if cur:
+        tail = " ".join(cur).strip()
+        if tail:
+            parts.append(tail)
+    merged: list[str] = []
+    for p in parts:
+        if merged and len(p) < 12:
+            merged[-1] = merged[-1] + " " + p
+        else:
+            merged.append(p)
+    acts = [
+        p for p in merged if re.match(r"^(i|we)\b", p, re.I) and len(p) >= 40
+    ]
+    if len(acts) < 3:
+        return [t]
+    return merged[:5]
+
+
+def polish(text: str) -> str:
+    """Keep the scene. Drop policy lead, trailing quizzes, hour-tape, HUD."""
+    t = (text or "").strip()
+    t = strip_policy_echo(t)
+    t = strip_trailing_closer(t)
     t = _HOUR_DUMP.sub("", t).strip()
     t = _STILL_WAIT.sub("", t).strip()
     parts = re.split(r"\n\s*\n", t)

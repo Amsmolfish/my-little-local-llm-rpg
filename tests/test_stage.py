@@ -7,7 +7,19 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from stage import child_sex, echo, is_place, looping, polish
+from stage import (
+    child_sex,
+    described_body,
+    echo,
+    host_voice,
+    is_place,
+    looping,
+    polish,
+    restage,
+    split_implements,
+    strip_trailing_closer,
+    wrong_body,
+)
 
 
 class EchoTests(unittest.TestCase):
@@ -90,6 +102,96 @@ class PlaceTests(unittest.TestCase):
     def test_an_event_is_not_a_place(self):
         self.assertFalse(is_place("The clerk drops the ledger on the floor."))
         self.assertFalse(is_place("I walk to the east door"))
+
+
+class CloserTests(unittest.TestCase):
+    def test_strips_trailing_quiz(self):
+        room = "The clerk waits at the east door. She keeps the ledger."
+        out = strip_trailing_closer(room + "\n\nWhat do you do next?")
+        self.assertIn("clerk waits", out.lower())
+        self.assertNotIn("what do you do", out.lower())
+
+    def test_quoted_npc_ask_stays(self):
+        text = 'The clerk waits.\n\n"What do you want?" she says.'
+        self.assertEqual(strip_trailing_closer(text), text)
+
+    def test_polish_drops_policy_then_keeps_room(self):
+        room = "The clerk waits at the east door. She keeps the ledger on the desk."
+        out = polish("Understood. Playing the scene.\n\n" + room)
+        self.assertIn("clerk waits", out.lower())
+        self.assertNotIn("understood", out.lower())
+
+    def test_host_voice_meta_only(self):
+        self.assertTrue(host_voice("Understood. Playing the scene."))
+        self.assertFalse(
+            host_voice(
+                "Understood.\n\n"
+                "The clerk waits at the east door. She keeps the ledger."
+            )
+        )
+
+
+class RestageTests(unittest.TestCase):
+    def test_reprint_is_restage(self):
+        look = (
+            "The clerk traces the ledger with one finger. She has not closed it. "
+            "The east door is still unbarred."
+        )
+        reprint = look + " She still has not closed it."
+        nxt = "She bars the east door. The ledger stays on the desk."
+        self.assertTrue(restage(look, reprint))
+        self.assertFalse(restage(look, nxt))
+
+
+class BodyTests(unittest.TestCase):
+    def test_described_drop_is_the_shape(self):
+        fetch = (
+            "the man who fled hanging by their shirt collar in my left hand. "
+            "I drop them."
+        )
+        self.assertTrue(described_body(fetch))
+        self.assertTrue(described_body("I kiss the one who fled."))
+        self.assertFalse(described_body("I drop Clerk."))
+        self.assertFalse(described_body("I look at her."))
+
+    def test_name_not_in_the_line_must_not_receive_the_act(self):
+        fetch = (
+            "the man who fled hanging by their shirt collar in my left hand. "
+            "I drop them."
+        )
+        jam = "Clerk hits the ground hard where you dropped her, gasping."
+        ok = "He hits the ground hard where you dropped him, gasping."
+        self.assertTrue(wrong_body(fetch, jam))
+        self.assertFalse(wrong_body(fetch, ok))
+        self.assertFalse(wrong_body("I drop Clerk.", jam))
+        self.assertFalse(wrong_body("I look at the man who fled.", jam))
+
+
+class CompoundTests(unittest.TestCase):
+    def test_three_i_clauses_are_implements(self):
+        bits = split_implements(
+            "I take the clerk to the east door and wait for her look. "
+            "I stack twelve ledgers on the desk for the night watch. "
+            "I bar the keep of stone at the north edge. "
+            "We are ready for them to arrive before night."
+        )
+        self.assertGreaterEqual(len(bits), 3)
+        self.assertTrue(bits[1].lower().startswith("i stack"))
+
+    def test_short_clauses_stay_one_beat(self):
+        tiny = (
+            "I kiss her. I build twelve houses. I raise a keep. We are ready."
+        )
+        self.assertEqual(split_implements(tiny), [tiny])
+
+    def test_long_description_is_one_beat(self):
+        geo = (
+            "From this distance, I use my immense power to shatter the tops of each "
+            "mountain to the north. I make them all tabletops. Each has a tiled plaza "
+            "surrounded by white arches. Each plaza has a stone path that leads down "
+            "their slopes and all the way back to me."
+        )
+        self.assertEqual(split_implements(geo), [geo])
 
 
 if __name__ == "__main__":
