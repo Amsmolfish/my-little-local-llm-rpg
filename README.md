@@ -14,6 +14,22 @@ python3 examples/host.py
 
 If you want to follow along: watch commits. We update when a lesson sticks, not after every session. Tests also run on push (GitHub Actions).
 
+## Early access — Fedora local host (toy)
+
+Runnable toy under [`local_host/`](local_host/). **No GGUF weights. No grok.com prototype.** Bring KoboldCpp + a Hugging Face GGUF.
+
+```bash
+cd local_host
+./scripts/fetch_koboldcpp.sh
+./scripts/fetch_model.sh magidonia
+./scripts/serve_kobold.sh          # terminal A
+python3 chronostasis_ea.py        # terminal B
+```
+
+Details, model links, and safety notes: [`local_host/README.md`](local_host/README.md) · [`local_host/MODELS.md`](local_host/MODELS.md)
+
+---
+
 ## What this is
 
 **Who.** You, running a model on your own machine. Your program, acting as stage manager. The model, acting only as the speaker of the current beat.

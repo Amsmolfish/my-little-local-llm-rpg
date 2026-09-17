@@ -1,0 +1,8 @@
+models/
+bin/
+*.gguf
+*.GGUF
+*.partial
+__pycache__/
+*.pyc
+.session*

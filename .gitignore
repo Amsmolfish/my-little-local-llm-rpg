@@ -23,3 +23,10 @@ __pycache__/
 venv/
 *.pyc
 .DS_Store
+
+# Early-access local host downloads
+local_host/models/
+local_host/bin/
+*.gguf
+*.GGUF
+*.partial
