@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 
+from harden import pack_window, screen_output
 from rooms import Rooms, is_leave
 from stage import (
     echo,
@@ -19,7 +20,7 @@ from stage import (
 )
 from tick import tick
 
-RETRY = ("loop", "echo", "restage", "wrong-body", "host-voice")
+RETRY = ("loop", "echo", "restage", "wrong-body", "host-voice", "inject", "blocked-action")
 
 _WAIT = re.compile(
     r"\b(?:i|we)\b.{0,48}\b(?:wait|stay here|remain here|"
@@ -37,46 +38,49 @@ def waits_for_world(player: str) -> bool:
     return bool(_WAIT.search(t))
 
 
-def window(here: str, who: list[str], look: str, player: str) -> str:
-    """What the model is allowed to see. This room, one last look, this line."""
-    people = ", ".join(who) if who else "(none)"
-    lines = [
-        "You are the speaker of this room. Write the beat. "
-        "Do not dump sheets. Do not speak as the player.",
-        f"Here: {here or '(none)'}",
-        f"Who: {people}",
-    ]
-    look = (look or "").strip()
-    if look:
-        lines.append("Last look: " + look)
+def window(
+    here: str,
+    who: list[str],
+    look: str,
+    player: str,
+    facts: list[str] | None = None,
+) -> str:
+    """What the model is allowed to see. Rules in the system block; data marked."""
     line = (player or "").strip()
-    lines.append("Player: " + line)
     parts = split_implements(line)
-    if len(parts) > 1:
-        lines.append("One scene, in order:")
-        for i, part in enumerate(parts, 1):
-            lines.append(f"  {i}. {part}")
-    return "\n".join(lines)
+    return pack_window(
+        here,
+        who,
+        look,
+        line,
+        facts=facts,
+        implements=parts if len(parts) > 1 else None,
+    )
 
 
 def score(player: str, reply: str, look: str = "") -> dict:
     """Inspect the reply in code. polish() keeps the scene; retry means do not save it."""
+    screened = screen_output(reply)
+    body = screened.text
     flags: list[str] = []
-    if looping(reply):
+    for flag in screened.flags:
+        if flag not in flags:
+            flags.append(flag)
+    if looping(body):
         flags.append("loop")
-    if echo(player, reply):
+    if echo(player, body):
         flags.append("echo")
-    if restage(look, reply):
+    if restage(look, body):
         flags.append("restage")
-    if wrong_body(player, reply):
+    if wrong_body(player, body):
         flags.append("wrong-body")
-    if host_voice(reply):
+    if host_voice(body):
         flags.append("host-voice")
-    text = polish(reply)
+    text = polish(body)
     return {
         "text": text,
         "flags": flags,
-        "retry": any(f in RETRY for f in flags),
+        "retry": any(f in RETRY for f in flags) or screened.blocked,
     }
 
 

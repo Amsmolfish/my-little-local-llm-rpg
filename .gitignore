@@ -30,3 +30,9 @@ local_host/bin/
 *.gguf
 *.GGUF
 *.partial
+
+# Local files, kept out of commits
+.gitignore.pre-*
+*.bak-*
+logs/
+helper-3060/helper.conf

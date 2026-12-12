@@ -210,7 +210,7 @@ These are host problems. They look like model stupidity because they appear in t
 
 **Who.** `tests/`, using a clerk and a door — not your campaign cast.
 
-**What.** Assertions for echo, loops, HUD strip, birth-versus-child-sex, “mountain is not a room,” leave/here, quiz closer, restage, wrong body, and compound splits.
+**What.** Assertions for echo, loops, HUD strip, birth-versus-child-sex, “mountain is not a room,” leave/here, quiz closer, restage, wrong body, compound splits, and untrusted-text screens.
 
 **When.** On every change to the stage manager.
 
@@ -299,6 +299,18 @@ visited:
 
 **Why.** The world still moves when you are not looking. A novelist per kingdom is how windows die.
 
+## Untrusted text is data
+
+**Who.** `src/harden.py`. The program, not a longer system prompt.
+
+**What.** Player lines, the last look, and memory are wrapped in `BEGIN_UNTRUSTED_*` markers. A closing marker typed inside that text is neutralised. Control characters, role markup, and requests to run a tool or write a file are screened out. The action allowlist is empty. The model may only write the scene.
+
+**When.** When the window is packed, and again on the reply, before that reply is kept.
+
+**Where.** `src/harden.py`, called from the host. Tests use a clerk and a door.
+
+**Why.** A small model will follow instructions it finds inside the scene. Markers and a screen in code stop that. Extra law in the prompt does not.
+
 ## How to add a checker
 
 **Who.** You, after a bad sitting.
@@ -327,7 +339,7 @@ visited:
 
 **Who.** Anyone hosting a local model as a text-RPG speaker.
 
-**What.** A public method note, plus checkers: echo, loops, HUD strip, quiz closer, restage, wrong body, compound split, birth versus child-sex, “mountain is not a room,” a leave/here map, off-stage integer clocks, and a host-owned 2d6 fortune. `src/host.py` is a few turns of that loop. `examples/host.py` drives it with a clerk and a door.
+**What.** A public method note, plus checkers: echo, loops, HUD strip, quiz closer, restage, wrong body, compound split, birth versus child-sex, “mountain is not a room,” a leave/here map, off-stage integer clocks, a host-owned 2d6 fortune, and untrusted-text delimiters with an empty action allowlist. `src/host.py` is a few turns of that loop. `examples/host.py` drives it with a clerk and a door.
 
 **When.** You read this before you build a host, and you run the tests when you change the host.
 

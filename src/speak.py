@@ -6,6 +6,7 @@ import json
 import urllib.error
 import urllib.request
 
+from harden import split_packed
 from rooms import Rooms, travel_destination
 
 
@@ -39,12 +40,20 @@ def mock_reply(
 
 
 def http_reply(base: str, prompt: str, timeout: float = 60.0) -> str:
-    """One chat-completions POST. Stdlib only. You bring the runner."""
+    """One chat-completions POST. Stdlib only. You bring the runner.
+
+    Standing rules go in the system role. The packed window body is the user role.
+    """
     url = base.rstrip("/") + "/chat/completions"
+    system, user = split_packed(prompt)
+    messages = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": user})
     body = json.dumps(
         {
             "model": "local",
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
             "temperature": 0.8,
         }
     ).encode("utf-8")

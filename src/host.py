@@ -100,10 +100,12 @@ class Session:
         if waits_for_world(player):
             self.clocks, facts = tick(self.clocks)
         prompt = window(
-            self.rooms.here, self.rooms.seen_here(), self.look, player
+            self.rooms.here,
+            self.rooms.seen_here(),
+            self.look,
+            player,
+            facts=facts or None,
         )
-        if facts:
-            prompt += "\nSilent: " + facts[0]
         reply = get_reply(prompt)
         result = score(player, reply, self.look)
         if result["retry"]:
